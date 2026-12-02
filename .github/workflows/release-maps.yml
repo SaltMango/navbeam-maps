@@ -1,0 +1,103 @@
+name: Release India offline maps
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: "Release tag (default: india-YYYY-MM, with -test for a filtered run)"
+        type: string
+        required: false
+      zones:
+        description: "Comma-separated zone IDs for a test prerelease (blank builds all six)"
+        type: string
+        required: false
+  schedule:
+    - cron: "0 3 1 * *"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-india-maps
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+
+      - name: Resolve release parameters
+        env:
+          INPUT_TAG: ${{ inputs.tag_name }}
+          ZONES: ${{ inputs.zones }}
+        run: |
+          tag="${INPUT_TAG:-$(date -u +india-%Y-%m)}"
+          prerelease=false
+          if [[ -n "$ZONES" ]]; then
+            prerelease=true
+            if [[ -z "$INPUT_TAG" ]]; then
+              tag="$tag-test"
+            fi
+          fi
+          git check-ref-format "refs/tags/$tag"
+          printf 'RELEASE_TAG=%s\nPRERELEASE=%s\n' "$tag" "$prerelease" >> "$GITHUB_ENV"
+
+      - name: Free disk space if needed
+        run: |
+          available_kib=$(df -Pk "$GITHUB_WORKSPACE" | awk 'NR==2 {print $4}')
+          if (( available_kib < 8 * 1024 * 1024 )); then
+            sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup
+          fi
+          df -h "$GITHUB_WORKSPACE"
+
+      - name: Build zone bundles
+        env:
+          ZONES: ${{ inputs.zones }}
+        run: |
+          args=(--tag="$RELEASE_TAG" --release-notes "$RUNNER_TEMP/release-notes.md")
+          if [[ -n "$ZONES" ]]; then
+            args+=(--zones="$ZONES")
+          fi
+          python3 scripts/build_zones.py "${args[@]}"
+
+      - name: Publish or update release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          latest=true
+          if [[ "$PRERELEASE" == true ]]; then
+            latest=false
+          fi
+
+          title="NavBeam India Offline Maps · $RELEASE_TAG"
+          if existing=$(gh release view --json isPrerelease,assets -- "$RELEASE_TAG"); then
+            if [[ "$PRERELEASE" == true ]] && jq -e '.isPrerelease == false' <<< "$existing" >/dev/null; then
+              echo "::error::This tag belongs to a full release. Use a different tag for a filtered run."
+              exit 1
+            fi
+          else
+            gh release create --draft --prerelease="$PRERELEASE" --latest=false \
+              --title "$title" --target "$GITHUB_SHA" -- "$RELEASE_TAG"
+          fi
+
+          gh release upload --clobber -- "$RELEASE_TAG" dist/*.zip
+          if [[ "$PRERELEASE" == true && -n "$existing" ]]; then
+            # A rerun of a test tag can select a different set of zones.
+            jq -r --slurpfile config zones.json '
+              .assets[].name | select(endswith(".zip")) |
+              select(rtrimstr(".zip") as $id | $config[0] | has($id))
+            ' <<< "$existing" | while IFS= read -r name; do
+              if [[ ! -f "dist/$name" ]]; then
+                gh release delete-asset --yes -- "$RELEASE_TAG" "$name"
+              fi
+            done
+          fi
+          gh release upload --clobber -- "$RELEASE_TAG" dist/checksums.sha256 dist/manifest.json
+          gh release edit --draft=false --prerelease="$PRERELEASE" --latest="$latest" \
+            --title "$title" --notes-file "$RUNNER_TEMP/release-notes.md" -- "$RELEASE_TAG"

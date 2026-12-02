@@ -1,0 +1,8 @@
+/dist/
+/tmp/
+*.map
+*.poi
+*.rd5
+*.zip
+__pycache__/
+.DS_Store

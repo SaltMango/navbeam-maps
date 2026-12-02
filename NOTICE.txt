@@ -1,0 +1,15 @@
+NavBeam India offline map data
+
+Map data © OpenStreetMap contributors (ODbL), rendered with Mapsforge, routed with BRouter
+
+The OpenStreetMap data in this bundle is available under the Open Data Commons
+Open Database License 1.0 (ODbL 1.0).
+
+OpenStreetMap copyright and attribution  https://www.openstreetmap.org/copyright
+Full ODbL 1.0 text  https://opendatacommons.org/licenses/odbl/1-0/
+
+Upstream downloads
+
+Mapsforge vector maps  https://download.mapsforge.org/maps/v5/asia/india/
+Mapsforge POI indexes  https://download.mapsforge.org/pois/v5/asia/india/
+BRouter routing segments  https://brouter.de/brouter/segments4/

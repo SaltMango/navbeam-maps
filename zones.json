@@ -1,0 +1,65 @@
+{
+  "southern-zone": {
+    "coverage": "Kerala, Tamil Nadu, Karnataka, Andhra Pradesh, Telangana, Puducherry, Lakshadweep, Andaman & Nicobar",
+    "map": "southern-zone.map",
+    "poi": "southern-zone.poi",
+    "rd5": [
+      "E70_N5.rd5", "E70_N10.rd5", "E70_N15.rd5",
+      "E75_N5.rd5", "E75_N10.rd5", "E75_N15.rd5",
+      "E80_N5.rd5", "E80_N10.rd5", "E80_N15.rd5",
+      "E85_N15.rd5",
+      "E90_N5.rd5", "E90_N10.rd5", "E90_N15.rd5",
+      "E95_N5.rd5", "E95_N10.rd5"
+    ]
+  },
+  "western-zone": {
+    "coverage": "Maharashtra, Gujarat, Goa, Dadra & Nagar Haveli, Daman & Diu",
+    "map": "western-zone.map",
+    "poi": "western-zone.poi",
+    "rd5": [
+      "E65_N20.rd5",
+      "E70_N10.rd5", "E70_N15.rd5", "E70_N20.rd5",
+      "E75_N10.rd5", "E75_N15.rd5", "E75_N20.rd5",
+      "E80_N15.rd5", "E80_N20.rd5"
+    ]
+  },
+  "central-zone": {
+    "coverage": "Madhya Pradesh, Chhattisgarh, Uttar Pradesh, Uttarakhand",
+    "map": "central-zone.map",
+    "poi": "central-zone.poi",
+    "rd5": [
+      "E70_N20.rd5", "E70_N25.rd5",
+      "E75_N15.rd5", "E75_N20.rd5", "E75_N25.rd5", "E75_N30.rd5",
+      "E80_N15.rd5", "E80_N20.rd5", "E80_N25.rd5", "E80_N30.rd5"
+    ]
+  },
+  "northern-zone": {
+    "coverage": "Delhi, Rajasthan, Haryana, Punjab, Chandigarh, Himachal Pradesh, Jammu & Kashmir, Ladakh",
+    "map": "northern-zone.map",
+    "poi": "northern-zone.poi",
+    "rd5": [
+      "E65_N20.rd5", "E65_N25.rd5",
+      "E70_N20.rd5", "E70_N25.rd5", "E70_N30.rd5", "E70_N35.rd5",
+      "E75_N20.rd5", "E75_N25.rd5", "E75_N30.rd5", "E75_N35.rd5"
+    ]
+  },
+  "eastern-zone": {
+    "coverage": "West Bengal, Odisha, Bihar, Jharkhand",
+    "map": "eastern-zone.map",
+    "poi": "eastern-zone.poi",
+    "rd5": [
+      "E80_N15.rd5", "E80_N20.rd5", "E80_N25.rd5",
+      "E85_N15.rd5", "E85_N20.rd5", "E85_N25.rd5"
+    ]
+  },
+  "north-eastern-zone": {
+    "coverage": "Assam, Sikkim, Arunachal Pradesh, Meghalaya, Manipur, Mizoram, Nagaland, Tripura",
+    "map": "north-eastern-zone.map",
+    "poi": "north-eastern-zone.poi",
+    "rd5": [
+      "E85_N20.rd5", "E85_N25.rd5",
+      "E90_N20.rd5", "E90_N25.rd5",
+      "E95_N20.rd5", "E95_N25.rd5"
+    ]
+  }
+}
