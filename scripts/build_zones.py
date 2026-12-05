@@ -341,6 +341,256 @@ def read_pmtiles_metadata(path: Path) -> tuple[PMTilesHeader, dict[str, Any]]:
     return header, metadata
 
 
+def _sections_in_canonical_order(header: PMTilesHeader) -> bool:
+    """Return True if sections are non-overlapping in canonical PMTiles order."""
+    root_end = header.root_offset + header.root_length
+    meta_end = header.metadata_offset + header.metadata_length
+    leaf_end = header.leaf_dirs_offset + header.leaf_dirs_length
+
+    if header.root_offset < PMTILES_HEADER_SIZE or root_end > header.metadata_offset:
+        return False
+    if header.leaf_dirs_length > 0:
+        if meta_end > header.leaf_dirs_offset:
+            return False
+        if header.tile_data_length > 0 and leaf_end > header.tile_data_offset:
+            return False
+    elif header.tile_data_length > 0 and meta_end > header.tile_data_offset:
+        return False
+    return True
+
+
+def _copy_slice(
+    source: IO[bytes],
+    target: IO[bytes],
+    offset: int,
+    length: int,
+    label: str,
+) -> None:
+    """Stream length bytes from source[offset:] to target."""
+    source.seek(offset)
+    remaining = length
+    while remaining > 0:
+        chunk = source.read(min(CHUNK_SIZE, remaining))
+        if not chunk:
+            raise ValueError(
+                f"truncated {label} at offset {offset} "
+                f"(expected {length}, missing {remaining})"
+            )
+        target.write(chunk)
+        remaining -= len(chunk)
+
+
+def normalize_pmtiles_layout(pmtiles_path: Path) -> None:
+    """Reorder PMTiles sections to root_dir, metadata, leaf_dirs, tile_data."""
+    file_size = pmtiles_path.stat().st_size
+    if file_size < PMTILES_HEADER_SIZE:
+        raise ValueError(f"PMTiles archive too small ({file_size} bytes)")
+
+    with pmtiles_path.open("rb") as source:
+        header = read_pmtiles_header(source)
+        if _sections_in_canonical_order(header):
+            return
+
+        source.seek(0)
+        raw_header = source.read(PMTILES_HEADER_SIZE)
+        fields = list(PMTILES_HEADER_STRUCT.unpack(raw_header))
+
+        sections = [
+            ("root_dir", header.root_offset, header.root_length),
+            ("metadata", header.metadata_offset, header.metadata_length),
+        ]
+        if header.leaf_dirs_length > 0:
+            sections.append(
+                ("leaf_dirs", header.leaf_dirs_offset, header.leaf_dirs_length)
+            )
+        if header.tile_data_length > 0:
+            sections.append(
+                ("tile_data", header.tile_data_offset, header.tile_data_length)
+            )
+
+        ordered = sorted(sections, key=lambda item: item[1])
+        cursor = PMTILES_HEADER_SIZE
+        for name, off, length in ordered:
+            if off < cursor or off + length > file_size:
+                raise ValueError(
+                    f"PMTiles {name} [{off}, {off + length}) overlaps or exceeds EOF"
+                )
+            cursor = off + length
+
+        new_root_off = PMTILES_HEADER_SIZE
+        new_meta_off = new_root_off + header.root_length
+        new_leaf_off = new_meta_off + header.metadata_length
+        new_tile_off = new_leaf_off + header.leaf_dirs_length
+
+        fields[1] = new_root_off
+        fields[3] = new_meta_off
+        fields[5] = new_leaf_off
+        fields[7] = new_tile_off
+
+        print(
+            f"  Normalizing PMTiles section order in {pmtiles_path.name}",
+            flush=True,
+        )
+        repacked = pmtiles_path.with_suffix(".pmtiles.repacked")
+        try:
+            with repacked.open("wb") as target:
+                target.write(PMTILES_HEADER_STRUCT.pack(*fields))
+                _copy_slice(
+                    source, target, header.root_offset, header.root_length, "root_dir"
+                )
+                _copy_slice(
+                    source,
+                    target,
+                    header.metadata_offset,
+                    header.metadata_length,
+                    "metadata",
+                )
+                if header.leaf_dirs_length > 0:
+                    _copy_slice(
+                        source,
+                        target,
+                        header.leaf_dirs_offset,
+                        header.leaf_dirs_length,
+                        "leaf_dirs",
+                    )
+                if header.tile_data_length > 0:
+                    _copy_slice(
+                        source,
+                        target,
+                        header.tile_data_offset,
+                        header.tile_data_length,
+                        "tile_data",
+                    )
+        except Exception:
+            repacked.unlink(missing_ok=True)
+            raise
+
+    repacked.replace(pmtiles_path)
+
+
+def _sections_in_canonical_order(header: PMTilesHeader) -> bool:
+    """Return True if sections are non-overlapping in canonical PMTiles order."""
+    root_end = header.root_offset + header.root_length
+    meta_end = header.metadata_offset + header.metadata_length
+    leaf_end = header.leaf_dirs_offset + header.leaf_dirs_length
+
+    if header.root_offset < PMTILES_HEADER_SIZE or root_end > header.metadata_offset:
+        return False
+    if header.leaf_dirs_length > 0:
+        if meta_end > header.leaf_dirs_offset:
+            return False
+        if header.tile_data_length > 0 and leaf_end > header.tile_data_offset:
+            return False
+    elif header.tile_data_length > 0 and meta_end > header.tile_data_offset:
+        return False
+    return True
+
+
+def _copy_slice(
+    source: IO[bytes],
+    target: IO[bytes],
+    offset: int,
+    length: int,
+    label: str,
+) -> None:
+    """Stream length bytes from source[offset:] to target."""
+    source.seek(offset)
+    remaining = length
+    while remaining > 0:
+        chunk = source.read(min(CHUNK_SIZE, remaining))
+        if not chunk:
+            raise ValueError(
+                f"truncated {label} at offset {offset} "
+                f"(expected {length}, missing {remaining})"
+            )
+        target.write(chunk)
+        remaining -= len(chunk)
+
+
+def normalize_pmtiles_layout(pmtiles_path: Path) -> None:
+    """Reorder PMTiles sections to root_dir, metadata, leaf_dirs, tile_data."""
+    file_size = pmtiles_path.stat().st_size
+    if file_size < PMTILES_HEADER_SIZE:
+        raise ValueError(f"PMTiles archive too small ({file_size} bytes)")
+
+    with pmtiles_path.open("rb") as source:
+        header = read_pmtiles_header(source)
+        if _sections_in_canonical_order(header):
+            return
+
+        source.seek(0)
+        raw_header = source.read(PMTILES_HEADER_SIZE)
+        fields = list(PMTILES_HEADER_STRUCT.unpack(raw_header))
+
+        sections = [
+            ("root_dir", header.root_offset, header.root_length),
+            ("metadata", header.metadata_offset, header.metadata_length),
+        ]
+        if header.leaf_dirs_length > 0:
+            sections.append(("leaf_dirs", header.leaf_dirs_offset, header.leaf_dirs_length))
+        if header.tile_data_length > 0:
+            sections.append(("tile_data", header.tile_data_offset, header.tile_data_length))
+
+        ordered = sorted(sections, key=lambda item: item[1])
+        cursor = PMTILES_HEADER_SIZE
+        for name, off, length in ordered:
+            if off < cursor or off + length > file_size:
+                raise ValueError(
+                    f"PMTiles {name} [{off}, {off + length}) overlaps or exceeds EOF"
+                )
+            cursor = off + length
+
+        new_root_off = PMTILES_HEADER_SIZE
+        new_meta_off = new_root_off + header.root_length
+        new_leaf_off = new_meta_off + header.metadata_length
+        new_tile_off = new_leaf_off + header.leaf_dirs_length
+
+        fields[1] = new_root_off
+        fields[3] = new_meta_off
+        fields[5] = new_leaf_off
+        fields[7] = new_tile_off
+
+        print(
+            f"  Normalizing PMTiles section order in {pmtiles_path.name}",
+            flush=True,
+        )
+        repacked = pmtiles_path.with_suffix(".pmtiles.repacked")
+        try:
+            with repacked.open("wb") as target:
+                target.write(PMTILES_HEADER_STRUCT.pack(*fields))
+                _copy_slice(
+                    source, target, header.root_offset, header.root_length, "root_dir"
+                )
+                _copy_slice(
+                    source,
+                    target,
+                    header.metadata_offset,
+                    header.metadata_length,
+                    "metadata",
+                )
+                if header.leaf_dirs_length > 0:
+                    _copy_slice(
+                        source,
+                        target,
+                        header.leaf_dirs_offset,
+                        header.leaf_dirs_length,
+                        "leaf_dirs",
+                    )
+                if header.tile_data_length > 0:
+                    _copy_slice(
+                        source,
+                        target,
+                        header.tile_data_offset,
+                        header.tile_data_length,
+                        "tile_data",
+                    )
+        except Exception:
+            repacked.unlink(missing_ok=True)
+            raise
+
+    repacked.replace(pmtiles_path)
+
+
 def _validate_pmtiles_header(header: PMTilesHeader, file_size: int) -> None:
     if header.internal_compression not in ALLOWED_COMPRESSIONS:
         codec = header.internal_compression
@@ -471,7 +721,7 @@ def sanitize_pmtiles_metadata(
     pmtiles_bin: Path | str | None,
     work_dir: Path,
 ) -> None:
-    """Strip disallowed 'tiles' key / invalid 'scheme' and run pmtiles verify."""
+    """Strip disallowed 'tiles' key / invalid 'scheme' if present."""
     _, metadata = read_pmtiles_metadata(pmtiles_path)
     needs_edit = "tiles" in metadata or (
         metadata.get("scheme") is not None and metadata.get("scheme") != "xyz"
@@ -499,6 +749,13 @@ def sanitize_pmtiles_metadata(
             check=True,
         )
 
+
+def verify_with_pmtiles_cli(
+    pmtiles_path: Path,
+    pmtiles_bin: Path | str | None,
+) -> None:
+    """Run go-pmtiles verify when available on PATH or via --pmtiles-bin."""
+    cli = resolve_pmtiles_cli(pmtiles_bin)
     if cli:
         print(f"  Verifying {pmtiles_path.name} with pmtiles CLI", flush=True)
         subprocess.run([cli, "verify", str(pmtiles_path)], check=True)
@@ -575,6 +832,8 @@ def build_pmtiles(
     shutil.rmtree(planetiler_tmp, ignore_errors=True)
 
     sanitize_pmtiles_metadata(pmtiles_path, pmtiles_bin, raw_dir)
+    normalize_pmtiles_layout(pmtiles_path)
+    verify_with_pmtiles_cli(pmtiles_path, pmtiles_bin)
     validate_pmtiles(pmtiles_path)
 
 

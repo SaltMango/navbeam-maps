@@ -86,6 +86,7 @@ def make_pmtiles_bytes(
     root_offset: int = 127,
     force_metadata_len: int | None = None,
     overlap_sections: bool = False,
+    leaf_after_tile_data: bool = False,
 ) -> bytes:
     """Build a synthetic PMTiles v3 archive for unit tests."""
     resolved_meta = valid_metadata() if metadata is None else metadata
@@ -131,8 +132,12 @@ def make_pmtiles_bytes(
     if overlap_sections:
         metadata_offset = root_offset + max(0, len(root_dir_blob) - 1)
 
-    leaf_offset = metadata_offset + len(meta_blob)
-    tile_offset = leaf_offset + len(leaf_dir_blob)
+    if leaf_after_tile_data:
+        tile_offset = max(16384, metadata_offset + len(meta_blob))
+        leaf_offset = tile_offset + len(tile_blob)
+    else:
+        leaf_offset = metadata_offset + len(meta_blob)
+        tile_offset = leaf_offset + len(leaf_dir_blob)
 
     header = build_zones.PMTILES_HEADER_STRUCT.pack(
         magic,
@@ -161,7 +166,13 @@ def make_pmtiles_bytes(
         50,
         50,
     )
-    buf = bytearray(max(tile_offset + len(tile_blob), root_offset + len(root_dir_blob)))
+    buf = bytearray(
+        max(
+            tile_offset + len(tile_blob),
+            leaf_offset + len(leaf_dir_blob),
+            root_offset + len(root_dir_blob),
+        )
+    )
     buf[0:127] = header
     buf[root_offset : root_offset + len(root_dir_blob)] = root_dir_blob
     buf[metadata_offset : metadata_offset + len(meta_blob)] = meta_blob
@@ -244,6 +255,21 @@ class PMTilesValidationTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "overlaps"):
             self._validate(make_pmtiles_bytes(overlap_sections=True))
 
+    def test_normalizes_planetiler_streaming_layout(self) -> None:
+        raw = make_pmtiles_bytes(use_leaf=True, leaf_after_tile_data=True)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "streaming.pmtiles"
+            path.write_bytes(raw)
+            with self.assertRaisesRegex(ValueError, "leaf directories"):
+                build_zones.validate_pmtiles(path)
+
+            build_zones.normalize_pmtiles_layout(path)
+            build_zones.validate_pmtiles(path)
+            # Second call is a no-op when already in canonical order.
+            before = path.read_bytes()
+            build_zones.normalize_pmtiles_layout(path)
+            self.assertEqual(path.read_bytes(), before)
+
     def test_rejects_oversized_metadata(self) -> None:
         with self.assertRaisesRegex(ValueError, "metadata length"):
             self._validate(
@@ -288,7 +314,7 @@ class PMTilesValidationTest(unittest.TestCase):
                 build_zones.sanitize_pmtiles_metadata(
                     archive, "/usr/bin/pmtiles", tmp_path
                 )
-                self.assertEqual(run_mock.call_count, 2)
+                self.assertEqual(run_mock.call_count, 1)
                 edit_args = run_mock.call_args_list[0].args[0]
                 self.assertEqual(
                     edit_args[0:3], ["/usr/bin/pmtiles", "edit", str(archive)]
@@ -301,6 +327,9 @@ class PMTilesValidationTest(unittest.TestCase):
                 )
                 self.assertNotIn("tiles", cleaned)
                 self.assertEqual(cleaned["scheme"], "xyz")
+
+                build_zones.verify_with_pmtiles_cli(archive, "/usr/bin/pmtiles")
+                self.assertEqual(run_mock.call_count, 2)
                 self.assertEqual(
                     run_mock.call_args_list[1].args[0],
                     ["/usr/bin/pmtiles", "verify", str(archive)],
