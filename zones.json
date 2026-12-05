@@ -1,71 +1,93 @@
 {
-  "southern-zone": {
-    "coverage": "Kerala, Tamil Nadu, Karnataka, Andhra Pradesh, Telangana, Puducherry, Lakshadweep, Andaman & Nicobar",
-    "pmtiles": "southern-zone.pmtiles",
-    "pbf": "southern-zone-latest.osm.pbf",
-    "poi": "southern-zone.poi",
-    "rd5": [
-      "E70_N5.rd5", "E70_N10.rd5", "E70_N15.rd5",
-      "E75_N5.rd5", "E75_N10.rd5", "E75_N15.rd5",
-      "E80_N5.rd5", "E80_N10.rd5", "E80_N15.rd5",
-      "E85_N15.rd5",
-      "E90_N5.rd5", "E90_N10.rd5", "E90_N15.rd5",
-      "E95_N5.rd5", "E95_N10.rd5"
-    ]
-  },
-  "western-zone": {
-    "coverage": "Maharashtra, Gujarat, Goa, Dadra & Nagar Haveli, Daman & Diu",
-    "pmtiles": "western-zone.pmtiles",
-    "pbf": "western-zone-latest.osm.pbf",
-    "poi": "western-zone.poi",
-    "rd5": [
-      "E65_N20.rd5",
-      "E70_N10.rd5", "E70_N15.rd5", "E70_N20.rd5",
-      "E75_N10.rd5", "E75_N15.rd5", "E75_N20.rd5",
-      "E80_N15.rd5", "E80_N20.rd5"
-    ]
-  },
-  "central-zone": {
-    "coverage": "Madhya Pradesh, Chhattisgarh, Uttar Pradesh, Uttarakhand",
-    "pmtiles": "central-zone.pmtiles",
-    "pbf": "central-zone-latest.osm.pbf",
-    "poi": "central-zone.poi",
-    "rd5": [
-      "E70_N20.rd5", "E70_N25.rd5",
-      "E75_N15.rd5", "E75_N20.rd5", "E75_N25.rd5", "E75_N30.rd5",
-      "E80_N15.rd5", "E80_N20.rd5", "E80_N25.rd5", "E80_N30.rd5"
-    ]
-  },
-  "northern-zone": {
-    "coverage": "Delhi, Rajasthan, Haryana, Punjab, Chandigarh, Himachal Pradesh, Jammu & Kashmir, Ladakh",
-    "pmtiles": "northern-zone.pmtiles",
-    "pbf": "northern-zone-latest.osm.pbf",
-    "poi": "northern-zone.poi",
-    "rd5": [
-      "E65_N20.rd5", "E65_N25.rd5",
-      "E70_N20.rd5", "E70_N25.rd5", "E70_N30.rd5", "E70_N35.rd5",
-      "E75_N20.rd5", "E75_N25.rd5", "E75_N30.rd5", "E75_N35.rd5"
-    ]
-  },
-  "eastern-zone": {
-    "coverage": "West Bengal, Odisha, Bihar, Jharkhand",
-    "pmtiles": "eastern-zone.pmtiles",
-    "pbf": "eastern-zone-latest.osm.pbf",
-    "poi": "eastern-zone.poi",
-    "rd5": [
-      "E80_N15.rd5", "E80_N20.rd5", "E80_N25.rd5",
-      "E85_N15.rd5", "E85_N20.rd5", "E85_N25.rd5"
-    ]
-  },
-  "north-eastern-zone": {
-    "coverage": "Assam, Sikkim, Arunachal Pradesh, Meghalaya, Manipur, Mizoram, Nagaland, Tripura",
-    "pmtiles": "north-eastern-zone.pmtiles",
-    "pbf": "north-eastern-zone-latest.osm.pbf",
-    "poi": "north-eastern-zone.poi",
-    "rd5": [
-      "E85_N20.rd5", "E85_N25.rd5",
-      "E90_N20.rd5", "E90_N25.rd5",
-      "E95_N20.rd5", "E95_N25.rd5"
-    ]
-  }
+  "countries": [
+    {
+      "id": "india",
+      "name": "India",
+      "geofabrikPath": "asia/india",
+      "mapsforgePath": "pois/v5/asia/india",
+      "zones": [
+        {
+          "id": "southern-zone",
+          "name": "Southern Zone",
+          "coverage": "Kerala, Tamil Nadu, Karnataka, Andhra Pradesh, Telangana, Puducherry, Lakshadweep, Andaman & Nicobar",
+          "pmtiles": "southern-zone.pmtiles",
+          "pbf": "southern-zone-latest.osm.pbf",
+          "poi": "southern-zone.poi",
+          "rd5": [
+            "E70_N5.rd5", "E70_N10.rd5", "E70_N15.rd5",
+            "E75_N5.rd5", "E75_N10.rd5", "E75_N15.rd5",
+            "E80_N5.rd5", "E80_N10.rd5", "E80_N15.rd5",
+            "E85_N15.rd5",
+            "E90_N5.rd5", "E90_N10.rd5", "E90_N15.rd5",
+            "E95_N5.rd5", "E95_N10.rd5"
+          ]
+        },
+        {
+          "id": "western-zone",
+          "name": "Western Zone",
+          "coverage": "Maharashtra, Gujarat, Goa, Dadra & Nagar Haveli, Daman & Diu",
+          "pmtiles": "western-zone.pmtiles",
+          "pbf": "western-zone-latest.osm.pbf",
+          "poi": "western-zone.poi",
+          "rd5": [
+            "E65_N20.rd5",
+            "E70_N10.rd5", "E70_N15.rd5", "E70_N20.rd5",
+            "E75_N10.rd5", "E75_N15.rd5", "E75_N20.rd5",
+            "E80_N15.rd5", "E80_N20.rd5"
+          ]
+        },
+        {
+          "id": "central-zone",
+          "name": "Central Zone",
+          "coverage": "Madhya Pradesh, Chhattisgarh, Uttar Pradesh, Uttarakhand",
+          "pmtiles": "central-zone.pmtiles",
+          "pbf": "central-zone-latest.osm.pbf",
+          "poi": "central-zone.poi",
+          "rd5": [
+            "E70_N20.rd5", "E70_N25.rd5",
+            "E75_N15.rd5", "E75_N20.rd5", "E75_N25.rd5", "E75_N30.rd5",
+            "E80_N15.rd5", "E80_N20.rd5", "E80_N25.rd5", "E80_N30.rd5"
+          ]
+        },
+        {
+          "id": "northern-zone",
+          "name": "Northern Zone",
+          "coverage": "Delhi, Rajasthan, Haryana, Punjab, Chandigarh, Himachal Pradesh, Jammu & Kashmir, Ladakh",
+          "pmtiles": "northern-zone.pmtiles",
+          "pbf": "northern-zone-latest.osm.pbf",
+          "poi": "northern-zone.poi",
+          "rd5": [
+            "E65_N20.rd5", "E65_N25.rd5",
+            "E70_N20.rd5", "E70_N25.rd5", "E70_N30.rd5", "E70_N35.rd5",
+            "E75_N20.rd5", "E75_N25.rd5", "E75_N30.rd5", "E75_N35.rd5"
+          ]
+        },
+        {
+          "id": "eastern-zone",
+          "name": "Eastern Zone",
+          "coverage": "West Bengal, Odisha, Bihar, Jharkhand",
+          "pmtiles": "eastern-zone.pmtiles",
+          "pbf": "eastern-zone-latest.osm.pbf",
+          "poi": "eastern-zone.poi",
+          "rd5": [
+            "E80_N15.rd5", "E80_N20.rd5", "E80_N25.rd5",
+            "E85_N15.rd5", "E85_N20.rd5", "E85_N25.rd5"
+          ]
+        },
+        {
+          "id": "north-eastern-zone",
+          "name": "North-Eastern Zone",
+          "coverage": "Assam, Sikkim, Arunachal Pradesh, Meghalaya, Manipur, Mizoram, Nagaland, Tripura",
+          "pmtiles": "north-eastern-zone.pmtiles",
+          "pbf": "north-eastern-zone-latest.osm.pbf",
+          "poi": "north-eastern-zone.poi",
+          "rd5": [
+            "E85_N20.rd5", "E85_N25.rd5",
+            "E90_N20.rd5", "E90_N25.rd5",
+            "E95_N20.rd5", "E95_N25.rd5"
+          ]
+        }
+      ]
+    }
+  ]
 }

@@ -1,14 +1,19 @@
-name: Release India offline maps
+name: Release offline maps
 
 on:
   workflow_dispatch:
     inputs:
+      country:
+        description: "Country ID from zones.json (default: india)"
+        type: string
+        default: "india"
+        required: false
       tag_name:
-        description: "Release tag (default: india-YYYY-MM, with -test for a filtered run)"
+        description: "Release tag (default: <country>-YYYY-MM, with -test for a filtered run)"
         type: string
         required: false
       zones:
-        description: "Comma-separated zone IDs for a test prerelease (blank builds all six)"
+        description: "Comma-separated zone IDs for a test prerelease (blank builds all zones)"
         type: string
         required: false
   schedule:
@@ -34,10 +39,17 @@ jobs:
 
       - name: Resolve release parameters
         env:
+          INPUT_COUNTRY: ${{ inputs.country }}
           INPUT_TAG: ${{ inputs.tag_name }}
           ZONES: ${{ inputs.zones }}
         run: |
-          tag="${INPUT_TAG:-$(date -u +india-%Y-%m)}"
+          country="${INPUT_COUNTRY:-india}"
+          country_name=$(jq -r --arg id "$country" '.countries[] | select(.id == $id) | .name' zones.json)
+          if [[ -z "$country_name" ]]; then
+            echo "::error::Unknown country ID: $country"
+            exit 1
+          fi
+          tag="${INPUT_TAG:-$(date -u +"${country}-%Y-%m")}"
           prerelease=false
           if [[ -n "$ZONES" ]]; then
             prerelease=true
@@ -46,7 +58,8 @@ jobs:
             fi
           fi
           git check-ref-format "refs/tags/$tag"
-          printf 'RELEASE_TAG=%s\nPRERELEASE=%s\n' "$tag" "$prerelease" >> "$GITHUB_ENV"
+          printf 'COUNTRY=%s\nCOUNTRY_NAME=%s\nRELEASE_TAG=%s\nPRERELEASE=%s\n' \
+            "$country" "$country_name" "$tag" "$prerelease" >> "$GITHUB_ENV"
 
       - name: Free disk space if needed
         run: |
@@ -87,6 +100,7 @@ jobs:
           ZONES: ${{ inputs.zones }}
         run: |
           args=(
+            --country="$COUNTRY"
             --tag="$RELEASE_TAG"
             --release-notes "$RUNNER_TEMP/release-notes.md"
             --sources-dir cache/sources
@@ -105,7 +119,7 @@ jobs:
             latest=false
           fi
 
-          title="NavBeam India Offline Maps · $RELEASE_TAG"
+          title="NavBeam $COUNTRY_NAME Offline Maps · $RELEASE_TAG"
           if existing=$(gh release view --json isPrerelease,assets -- "$RELEASE_TAG"); then
             if [[ "$PRERELEASE" == true ]] && jq -e '.isPrerelease == false' <<< "$existing" >/dev/null; then
               echo "::error::This tag belongs to a full release. Use a different tag for a filtered run."
@@ -119,9 +133,9 @@ jobs:
           gh release upload --clobber -- "$RELEASE_TAG" dist/*.zip
           if [[ "$PRERELEASE" == true && -n "$existing" ]]; then
             # A rerun of a test tag can select a different set of zones.
-            jq -r --slurpfile config zones.json '
+            jq -r --arg country "$COUNTRY" --slurpfile config zones.json '
               .assets[].name | select(endswith(".zip")) |
-              select(rtrimstr(".zip") as $id | $config[0] | has($id))
+              select(rtrimstr(".zip") as $id | $config[0].countries[] | select(.id == $country) | any(.zones[]; .id == $id))
             ' <<< "$existing" | while IFS= read -r name; do
               if [[ ! -f "dist/$name" ]]; then
                 gh release delete-asset --yes -- "$RELEASE_TAG" "$name"
@@ -131,3 +145,22 @@ jobs:
           gh release upload --clobber -- "$RELEASE_TAG" dist/checksums.sha256 dist/manifest.json
           gh release edit --draft=false --prerelease="$PRERELEASE" --latest="$latest" \
             --title "$title" --notes-file "$RUNNER_TEMP/release-notes.md" -- "$RELEASE_TAG"
+
+      - name: Update multi-country catalog
+        if: env.PRERELEASE == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          catalog_path="$RUNNER_TEMP/catalog.json"
+          if gh release view catalog >/dev/null 2>&1; then
+            gh release download catalog --pattern catalog.json --dir "$RUNNER_TEMP" || true
+          else
+            gh release create catalog --prerelease=false --latest=false \
+              --title "NavBeam Offline Maps Catalog" \
+              --notes "Dynamic multi-country map catalog for NavBeam Android." \
+              --target "$GITHUB_SHA"
+          fi
+          python3 scripts/build_zones.py \
+            --merge-manifest dist/manifest.json \
+            --catalog "$catalog_path"
+          gh release upload --clobber -- catalog "$catalog_path"

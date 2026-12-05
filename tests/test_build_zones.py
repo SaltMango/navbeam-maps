@@ -186,19 +186,29 @@ class ZonesConfigTest(unittest.TestCase):
     """Tests for zones.json configuration."""
 
     def test_zones_json_contract(self) -> None:
-        config: dict[str, build_zones.ZoneConfig] = json.loads(
-            (ROOT / "zones.json").read_text(encoding="utf-8")
-        )
-        expected_ids = {
+        raw = json.loads((ROOT / "zones.json").read_text(encoding="utf-8"))
+        countries: list[build_zones.CountryConfig] = raw["countries"]
+        self.assertTrue(countries)
+        india = next((c for c in countries if c["id"] == "india"), None)
+        self.assertIsNotNone(india)
+        assert india is not None
+        self.assertEqual(india["name"], "India")
+        self.assertEqual(india["geofabrikPath"], "asia/india")
+        self.assertEqual(india["mapsforgePath"], "pois/v5/asia/india")
+
+        expected_ids = [
             "southern-zone",
             "western-zone",
             "central-zone",
             "northern-zone",
             "eastern-zone",
             "north-eastern-zone",
-        }
-        self.assertEqual(set(config.keys()), expected_ids)
-        for zone_id, zone in config.items():
+        ]
+        self.assertEqual([z["id"] for z in india["zones"]], expected_ids)
+        for zone in india["zones"]:
+            zone_id = zone["id"]
+            self.assertTrue(zone["name"])
+            self.assertTrue(zone["coverage"])
             self.assertNotIn("map", zone)
             self.assertEqual(zone["pmtiles"], f"{zone_id}.pmtiles")
             self.assertEqual(zone["pbf"], f"{zone_id}-latest.osm.pbf")
@@ -342,6 +352,8 @@ class ZipValidationTest(unittest.TestCase):
     def setUp(self) -> None:
         self.zone_id = "north-eastern-zone"
         self.zone: build_zones.ZoneConfig = {
+            "id": self.zone_id,
+            "name": "North-Eastern Zone",
             "coverage": "Assam",
             "pmtiles": "north-eastern-zone.pmtiles",
             "pbf": "north-eastern-zone-latest.osm.pbf",
@@ -380,6 +392,54 @@ class ZipValidationTest(unittest.TestCase):
                 zf.writestr("../evil.txt", b"x")
             with self.assertRaisesRegex(ValueError, "unsafe entry path"):
                 build_zones.validate_zip_bundle(archive, self.zone)
+
+
+class CatalogMergeTest(unittest.TestCase):
+    """Tests for multi-country catalog.json merging."""
+
+    def _sample_manifest(
+        self, country_id: str, name: str, version: str, zone_id: str
+    ) -> build_zones.CountryManifest:
+        return {
+            "id": country_id,
+            "name": name,
+            "version": version,
+            "generatedAtUtc": "2026-12-05T10:00:00Z",
+            "zones": [
+                {
+                    "id": zone_id,
+                    "name": zone_id.title(),
+                    "coverage": "Sample coverage",
+                    "fileName": f"{zone_id}.zip",
+                    "downloadUrl": f"https://github.com/SaltMango/navbeam-maps/releases/download/{version}/{zone_id}.zip",
+                    "sizeBytes": 1234,
+                    "sha256": "abc",
+                    "pmtilesFile": f"{zone_id}.pmtiles",
+                    "poiFile": f"{zone_id}.poi",
+                    "rd5Count": 1,
+                }
+            ],
+        }
+
+    def test_creates_updates_and_orders_countries(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            catalog_path = Path(tmp) / "catalog.json"
+            uk_v1 = self._sample_manifest("uk", "United Kingdom", "uk-2026-12", "scotland")
+            india_v1 = self._sample_manifest("india", "India", "india-2026-12", "southern-zone")
+            india_v2 = self._sample_manifest("india", "India", "india-2027-01", "southern-zone")
+
+            build_zones.merge_into_catalog(catalog_path, uk_v1, country_order=["india", "uk"])
+            catalog = build_zones.merge_into_catalog(
+                catalog_path, india_v1, country_order=["india", "uk"]
+            )
+            self.assertEqual(catalog["schemaVersion"], 1)
+            self.assertEqual([c["id"] for c in catalog["countries"]], ["india", "uk"])
+
+            updated = build_zones.merge_into_catalog(
+                catalog_path, india_v2, country_order=["india", "uk"]
+            )
+            self.assertEqual(len(updated["countries"]), 2)
+            self.assertEqual(updated["countries"][0]["version"], "india-2027-01")
 
 
 if __name__ == "__main__":

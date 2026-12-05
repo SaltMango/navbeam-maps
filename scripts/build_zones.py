@@ -21,12 +21,14 @@ from http.client import HTTPException
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import sleep
-from typing import IO, Any, TypedDict
+from typing import IO, Any, NotRequired, TypedDict
 from urllib.request import Request, urlopen
 from zipfile import ZIP_STORED, ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
-GEOFABRIK = "https://download.geofabrik.de/asia/india"
+GEOFABRIK = "https://download.geofabrik.de"
+DEFAULT_REPO = "SaltMango/navbeam-maps"
+CATALOG_SCHEMA_VERSION = 1
 PLANETILER_URL = (
     "https://github.com/onthegomap/planetiler/releases/latest/download/planetiler.jar"
 )
@@ -59,23 +61,58 @@ ZIP_LOCAL_HEADER_MAGIC = b"PK\x03\x04"
 class ZoneConfig(TypedDict):
     """Zone entry loaded from zones.json."""
 
+    id: str
+    name: str
     coverage: str
     pmtiles: str
     pbf: str
     poi: str
     rd5: list[str]
+    bbox: NotRequired[list[float]]
+
+
+class CountryConfig(TypedDict):
+    """Country/region entry loaded from zones.json."""
+
+    id: str
+    name: str
+    geofabrikPath: str
+    mapsforgePath: str
+    zones: list[ZoneConfig]
 
 
 class ManifestEntry(TypedDict):
-    """Per-zone entry written into manifest.json."""
+    """Per-zone entry written into manifest.json and catalog.json."""
 
     id: str
+    name: str
+    coverage: str
     fileName: str
+    downloadUrl: str
     sizeBytes: int
     sha256: str
     pmtilesFile: str
     poiFile: str
     rd5Count: int
+    bbox: NotRequired[list[float]]
+
+
+class CountryManifest(TypedDict):
+    """Per-country release manifest written into manifest.json."""
+
+    id: str
+    name: str
+    version: str
+    generatedAtUtc: str
+    zones: list[ManifestEntry]
+
+
+class Catalog(TypedDict):
+    """Top-level multi-country catalog written into catalog.json."""
+
+    schemaVersion: int
+    updatedAtUtc: str
+    countries: list[CountryManifest]
 
 
 @dataclass(frozen=True)
@@ -790,6 +827,7 @@ def ensure_planetiler_jar(planetiler_jar: Path | None, cache_dir: Path) -> Path:
 
 def build_pmtiles(
     zone_id: str,
+    geofabrik_path: str,
     pbf_name: str,
     pmtiles_path: Path,
     raw_dir: Path,
@@ -800,10 +838,11 @@ def build_pmtiles(
 ) -> None:
     """Download Geofabrik extract, run Planetiler to PMTiles, sanitize and validate."""
     pbf_path = raw_dir / pbf_name
+    base_url = f"{GEOFABRIK}/{geofabrik_path.strip('/')}"
     download(
         [
-            f"{GEOFABRIK}/{zone_id}/{pbf_name}",
-            f"{GEOFABRIK}/{pbf_name}",
+            f"{base_url}/{zone_id}/{pbf_name}",
+            f"{base_url}/{pbf_name}",
         ],
         pbf_path,
     )
@@ -884,8 +923,10 @@ def validate_zip_bundle(archive_path: Path, zone: ZoneConfig) -> None:
 
 
 def build_zone(
-    zone_id: str,
+    country: CountryConfig,
     zone: ZoneConfig,
+    tag: str,
+    repo: str,
     staging: Path,
     planetiler_jar: Path,
     sources_dir: Path,
@@ -893,18 +934,21 @@ def build_zone(
     pmtiles_bin: Path | str | None,
 ) -> ManifestEntry:
     """Build and validate a single zone ZIP archive and return its manifest entry."""
-    print(f"Building {zone_id}", flush=True)
+    zone_id = zone["id"]
+    print(f"Building {country['id']}/{zone_id}", flush=True)
     archive = staging / f"{zone_id}.zip"
     pmtiles_name = zone["pmtiles"]
     pbf_name = zone["pbf"]
     poi_name = zone["poi"]
     segments = zone["rd5"]
+    mapsforge_path = country["mapsforgePath"].strip("/")
 
     with TemporaryDirectory(prefix=f"{zone_id}-", dir=staging) as raw_dir:
         raw = Path(raw_dir)
         pmtiles_path = raw / pmtiles_name
         build_pmtiles(
             zone_id=zone_id,
+            geofabrik_path=country["geofabrikPath"],
             pbf_name=pbf_name,
             pmtiles_path=pmtiles_path,
             raw_dir=raw,
@@ -914,7 +958,7 @@ def build_zone(
             pmtiles_bin=pmtiles_bin,
         )
         download(
-            [f"{base}/pois/v5/asia/india/{poi_name}" for base in MAPSFORGE],
+            [f"{base}/{mapsforge_path}/{poi_name}" for base in MAPSFORGE],
             raw / poi_name,
         )
         for name in segments:
@@ -930,36 +974,41 @@ def build_zone(
     validate_zip_bundle(archive, zone)
     size = archive.stat().st_size
     print(f"  Finished {archive.name} ({size:,} bytes)", flush=True)
-    return {
+    entry: ManifestEntry = {
         "id": zone_id,
+        "name": zone["name"],
+        "coverage": zone["coverage"],
         "fileName": archive.name,
+        "downloadUrl": f"https://github.com/{repo}/releases/download/{tag}/{archive.name}",
         "sizeBytes": size,
         "sha256": sha256_file(archive),
         "pmtilesFile": pmtiles_name,
         "poiFile": poi_name,
         "rd5Count": len(segments),
     }
+    if "bbox" in zone:
+        entry["bbox"] = zone["bbox"]
+    return entry
 
 
 def write_release_notes(
     path: Path,
+    country: CountryConfig,
     entries: Sequence[ManifestEntry],
-    config: dict[str, ZoneConfig],
 ) -> None:
     """Write Markdown release notes summarizing built zone bundles."""
     lines = [
         (
-            "Offline PMTiles v3 vector map, POI search and BRouter routing bundles "
-            "for NavBeam Android."
+            f"Offline PMTiles v3 vector map, POI search and BRouter routing bundles "
+            f"for {country['name']} on NavBeam Android."
         ),
         "",
-        "| Bundle | States and union territories | Size |",
+        "| Bundle | Coverage | Size |",
         "| --- | --- | ---: |",
     ]
     for entry in entries:
-        coverage = config[entry["id"]]["coverage"]
         lines.append(
-            f"| `{entry['fileName']}` | {coverage} | {entry['sizeBytes']:,} bytes |"
+            f"| `{entry['fileName']}` | {entry['coverage']} | {entry['sizeBytes']:,} bytes |"
         )
     lines.extend(
         [
@@ -1006,20 +1055,65 @@ def write_release_notes(
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
+def merge_into_catalog(
+    catalog_path: Path,
+    manifest: CountryManifest,
+    country_order: Sequence[str] | None = None,
+) -> Catalog:
+    """Merge a country manifest into catalog.json and return the updated catalog."""
+    existing_countries: dict[str, CountryManifest] = {}
+    if catalog_path.exists():
+        raw_catalog = json.loads(catalog_path.read_text(encoding="utf-8"))
+        for country in raw_catalog.get("countries", []):
+            existing_countries[country["id"]] = country
+
+    existing_countries[manifest["id"]] = manifest
+
+    ordered_ids: list[str] = []
+    if country_order:
+        for cid in country_order:
+            if cid in existing_countries:
+                ordered_ids.append(cid)
+    for cid in existing_countries:
+        if cid not in ordered_ids:
+            ordered_ids.append(cid)
+
+    catalog: Catalog = {
+        "schemaVersion": CATALOG_SCHEMA_VERSION,
+        "updatedAtUtc": utc_now().isoformat(timespec="seconds").replace("+00:00", "Z"),
+        "countries": [existing_countries[cid] for cid in ordered_ids],
+    }
+    catalog_path.parent.mkdir(parents=True, exist_ok=True)
+    catalog_path.write_text(json.dumps(catalog, indent=2) + "\n", encoding="utf-8")
+    return catalog
+
+
 def main() -> None:
-    """CLI entrypoint for building offline India PMTiles zone bundles."""
-    config: dict[str, ZoneConfig] = json.loads(
-        (ROOT / "zones.json").read_text(encoding="utf-8")
-    )
+    """CLI entrypoint for building offline PMTiles zone bundles and manifests."""
+    raw_config = json.loads((ROOT / "zones.json").read_text(encoding="utf-8"))
+    countries: list[CountryConfig] = raw_config["countries"]
+    countries_by_id = {country["id"]: country for country in countries}
+    default_country = countries[0]["id"]
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
+        "--country",
+        default=default_country,
+        choices=list(countries_by_id),
+        help=f"country ID from zones.json (default: {default_country})",
+    )
+    parser.add_argument(
         "--tag",
-        default=utc_now().strftime("india-%Y-%m"),
-        help="release tag",
+        help="release tag (default: <country>-YYYY-MM in UTC)",
+    )
+    parser.add_argument(
+        "--repo",
+        default=os.environ.get("GITHUB_REPOSITORY", DEFAULT_REPO),
+        help=f"GitHub owner/repo for downloadUrl (default: {DEFAULT_REPO})",
     )
     parser.add_argument(
         "--zones",
-        help=f"comma-separated IDs (default: all). Choices: {', '.join(config)}",
+        help="comma-separated zone IDs within the selected country (default: all)",
     )
     parser.add_argument(
         "--release-notes",
@@ -1047,16 +1141,43 @@ def main() -> None:
         type=Path,
         help="optional path to go-pmtiles CLI binary",
     )
+    parser.add_argument(
+        "--merge-manifest",
+        type=Path,
+        help="merge an existing manifest.json into --catalog without building zones",
+    )
+    parser.add_argument(
+        "--catalog",
+        type=Path,
+        help="optional path to catalog.json to create/update with the built manifest",
+    )
     args = parser.parse_args()
 
+    if args.merge_manifest is not None:
+        if args.catalog is None:
+            parser.error("--merge-manifest requires --catalog")
+        country_manifest: CountryManifest = json.loads(
+            args.merge_manifest.read_text(encoding="utf-8")
+        )
+        merge_into_catalog(
+            args.catalog,
+            country_manifest,
+            country_order=[c["id"] for c in countries],
+        )
+        return
+
+    country = countries_by_id[args.country]
+    tag = args.tag or utc_now().strftime(f"{country['id']}-%Y-%m")
+    zones_by_id = {zone["id"]: zone for zone in country["zones"]}
+
     if args.zones is None:
-        selected = list(config)
+        selected = list(country["zones"])
     else:
         requested = {zone.strip() for zone in args.zones.split(",")}
-        if unknown := requested - config.keys():
+        if unknown := requested - zones_by_id.keys():
             formatted = ", ".join(repr(zone) for zone in sorted(unknown))
-            parser.error(f"unknown zone IDs: {formatted}")
-        selected = [zone for zone in config if zone in requested]
+            parser.error(f"unknown zone IDs for {country['id']}: {formatted}")
+        selected = [zone for zone in country["zones"] if zone["id"] in requested]
 
     cache_dir = ROOT / "cache"
     cache_dir.mkdir(exist_ok=True)
@@ -1068,8 +1189,10 @@ def main() -> None:
         staging = Path(staging_dir)
         entries = [
             build_zone(
-                zone_id=zone,
-                zone=config[zone],
+                country=country,
+                zone=zone,
+                tag=tag,
+                repo=args.repo,
                 staging=staging,
                 planetiler_jar=planetiler_jar,
                 sources_dir=args.sources_dir,
@@ -1078,8 +1201,10 @@ def main() -> None:
             )
             for zone in selected
         ]
-        manifest = {
-            "version": args.tag,
+        manifest: CountryManifest = {
+            "id": country["id"],
+            "name": country["name"],
+            "version": tag,
             "generatedAtUtc": utc_now()
             .isoformat(timespec="seconds")
             .replace("+00:00", "Z"),
@@ -1093,15 +1218,23 @@ def main() -> None:
             encoding="utf-8",
         )
         if args.release_notes:
-            write_release_notes(args.release_notes, entries, config)
+            write_release_notes(args.release_notes, country, entries)
 
         for entry in entries:
             name = entry["fileName"]
             (staging / name).replace(dist / name)
-        for zone in config.keys() - set(selected):
-            (dist / f"{zone}.zip").unlink(missing_ok=True)
+        selected_ids = {zone["id"] for zone in selected}
+        for zone_id in zones_by_id.keys() - selected_ids:
+            (dist / f"{zone_id}.zip").unlink(missing_ok=True)
         for name in ("checksums.sha256", "manifest.json"):
             (staging / name).replace(dist / name)
+
+    if args.catalog is not None:
+        merge_into_catalog(
+            args.catalog,
+            manifest,
+            country_order=[c["id"] for c in countries],
+        )
 
 
 if __name__ == "__main__":
