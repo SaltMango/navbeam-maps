@@ -1,7 +1,8 @@
 {
   "southern-zone": {
     "coverage": "Kerala, Tamil Nadu, Karnataka, Andhra Pradesh, Telangana, Puducherry, Lakshadweep, Andaman & Nicobar",
-    "map": "southern-zone.map",
+    "pmtiles": "southern-zone.pmtiles",
+    "pbf": "southern-zone-latest.osm.pbf",
     "poi": "southern-zone.poi",
     "rd5": [
       "E70_N5.rd5", "E70_N10.rd5", "E70_N15.rd5",
@@ -14,7 +15,8 @@
   },
   "western-zone": {
     "coverage": "Maharashtra, Gujarat, Goa, Dadra & Nagar Haveli, Daman & Diu",
-    "map": "western-zone.map",
+    "pmtiles": "western-zone.pmtiles",
+    "pbf": "western-zone-latest.osm.pbf",
     "poi": "western-zone.poi",
     "rd5": [
       "E65_N20.rd5",
@@ -25,7 +27,8 @@
   },
   "central-zone": {
     "coverage": "Madhya Pradesh, Chhattisgarh, Uttar Pradesh, Uttarakhand",
-    "map": "central-zone.map",
+    "pmtiles": "central-zone.pmtiles",
+    "pbf": "central-zone-latest.osm.pbf",
     "poi": "central-zone.poi",
     "rd5": [
       "E70_N20.rd5", "E70_N25.rd5",
@@ -35,7 +38,8 @@
   },
   "northern-zone": {
     "coverage": "Delhi, Rajasthan, Haryana, Punjab, Chandigarh, Himachal Pradesh, Jammu & Kashmir, Ladakh",
-    "map": "northern-zone.map",
+    "pmtiles": "northern-zone.pmtiles",
+    "pbf": "northern-zone-latest.osm.pbf",
     "poi": "northern-zone.poi",
     "rd5": [
       "E65_N20.rd5", "E65_N25.rd5",
@@ -45,7 +49,8 @@
   },
   "eastern-zone": {
     "coverage": "West Bengal, Odisha, Bihar, Jharkhand",
-    "map": "eastern-zone.map",
+    "pmtiles": "eastern-zone.pmtiles",
+    "pbf": "eastern-zone-latest.osm.pbf",
     "poi": "eastern-zone.poi",
     "rd5": [
       "E80_N15.rd5", "E80_N20.rd5", "E80_N25.rd5",
@@ -54,7 +59,8 @@
   },
   "north-eastern-zone": {
     "coverage": "Assam, Sikkim, Arunachal Pradesh, Meghalaya, Manipur, Mizoram, Nagaland, Tripura",
-    "map": "north-eastern-zone.map",
+    "pmtiles": "north-eastern-zone.pmtiles",
+    "pbf": "north-eastern-zone-latest.osm.pbf",
     "poi": "north-eastern-zone.poi",
     "rd5": [
       "E85_N20.rd5", "E85_N25.rd5",

@@ -1,6 +1,6 @@
 # NavBeam India offline maps
 
-Download an offline bundle for NavBeam on Android from the [latest release](https://github.com/SaltMango/navbeam-maps/releases/latest). Each ZIP contains a Mapsforge vector map, a point-of-interest search index, and BRouter routing segments. Pick the zones that cover your trip.
+Download an offline bundle for NavBeam on Android from the [latest release](https://github.com/SaltMango/navbeam-maps/releases/latest). Each ZIP contains an OpenMapTiles-compatible PMTiles v3 vector map archive, a Mapsforge point-of-interest search index, and BRouter routing segments. Pick the zones that cover your trip.
 
 | Zone | States and union territories | ZIP |
 | --- | --- | --- |
@@ -13,10 +13,10 @@ Download an offline bundle for NavBeam on Android from the [latest release](http
 
 ## Import into NavBeam
 
-1. Download your zone ZIP to your phone and extract it in Android's Files app.
+1. Download your zone ZIP to your phone and extract it in Android's Files app (or import the ZIP directly if supported by your NavBeam version).
 2. Open **Menu** in NavBeam and tap the provider row under **Map & Routing API**. Select **OSM** and tap **Confirm** if you're switching providers.
 3. Open the provider row again and tap **Manage Map** to reach **Offline India Zones**.
-4. Tap **Import** or **Import Update** on the matching zone card. Select the extracted `.map` and `.poi` files and every `.rd5` file in `segments/`, one file at a time.
+4. Tap **Import** or **Import Update** on the matching zone card. Select the extracted `.pmtiles` and `.poi` files and every `.rd5` file in `segments/`, one file at a time.
 
 ## Verify a download
 
@@ -35,14 +35,14 @@ In GitHub Actions, run **Release India offline maps** to build and publish all s
 
 Enter a comma-separated `zones` filter to publish a test prerelease. Filtered runs use `india-YYYY-MM-test` by default, keeping all six download links on the latest full release. To use a custom tag, enter it in `tag_name`. Reruns against an existing tag update its map assets and release notes.
 
-Run the packager locally with Python 3.9 or later.
+Run the packager locally with Python 3.11+, Java 25+ (for Planetiler `latest`), and optionally `pmtiles` (`go-pmtiles`) on `PATH`:
 
 ```sh
 python3 scripts/build_zones.py
-python3 scripts/build_zones.py --tag india-local-test --zones western-zone,eastern-zone
+python3 scripts/build_zones.py --tag india-local-test --zones north-eastern-zone
 ```
 
-Each successful build replaces the generated zone bundles, checksum list and manifest in `dist/` with the selected set. The script downloads one zone at a time and checks file size and format before packaging.
+Each successful build replaces the generated zone bundles, checksum list and manifest in `dist/` with the selected set. The script downloads one zone at a time from Geofabrik, builds PMTiles v3 vector tiles via Planetiler, validates PMTiles headers/metadata/MVT tiles, and verifies the resulting ZIP structure.
 
 ## License
 
@@ -50,8 +50,8 @@ The repository's packaging code and release workflow are licensed under the GNU 
 
 ## Attribution
 
-Map data © OpenStreetMap contributors (ODbL), rendered with Mapsforge, routed with BRouter
+Map data © OpenStreetMap contributors (ODbL), vector tiles generated with Planetiler (OpenMapTiles schema, PMTiles v3), POI search with Mapsforge, routed with BRouter
 
-Each zone ZIP includes a notice with the map data license and upstream download links. [Data notice](NOTICE.txt)
+Each zone ZIP includes a notice with the map data license and upstream links. [Data notice](NOTICE.txt)
 
-[OpenStreetMap copyright](https://www.openstreetmap.org/copyright) · [Open Database License 1.0 for map data](https://opendatacommons.org/licenses/odbl/1-0/) · [Mapsforge license](https://github.com/mapsforge/mapsforge/blob/master/COPYING.LESSER) · [BRouter license](https://github.com/abrensch/brouter/blob/master/LICENSE)
+[OpenStreetMap copyright](https://www.openstreetmap.org/copyright) · [Open Database License 1.0 for map data](https://opendatacommons.org/licenses/odbl/1-0/) · [Planetiler](https://github.com/onthegomap/planetiler) · [OpenMapTiles](https://openmaptiles.org/) · [Mapsforge license](https://github.com/mapsforge/mapsforge/blob/master/COPYING.LESSER) · [BRouter license](https://github.com/abrensch/brouter/blob/master/LICENSE)

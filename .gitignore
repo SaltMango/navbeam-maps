@@ -1,6 +1,8 @@
 /dist/
 /tmp/
-*.map
+/cache/
+*.pmtiles
+*.osm.pbf
 *.poi
 *.rd5
 *.zip
